@@ -1,15 +1,17 @@
 ﻿using System.Text;
+using System.Text.Json;
 using DeliveryService.Domain;
+using DeliveryService.Domain.Reports;
 
 Console.OutputEncoding = Encoding.UTF8;
 
 Console.WriteLine("Modern Programming Course");
-Console.WriteLine("Laboratory Work 06 - Exceptions and Validation");
+Console.WriteLine("Laboratory Work 07 - JSON, Files and Configuration");
 Console.WriteLine("Student: Разумних Вадім Владиславович");
 Console.WriteLine("Group: 401-ТК");
 Console.WriteLine("Variant: 5");
 Console.WriteLine("Domain: Delivery Service");
-Console.WriteLine($".NET: {Environment.Version.Major}");
+Console.WriteLine(".NET: 10");
 
 var customer = new Customer
 {
@@ -19,217 +21,172 @@ var customer = new Customer
     Email = "ivan@example.com"
 };
 
-var address = new DeliveryAddress(
-    "Poltava",
-    "Sobornosti Street",
-    "10",
-    "25");
-
-Console.WriteLine("\n=== 1. Input Validation ===");
-
-string[] weightInputs = ["5", "abc", "-3", "0", "15"];
-
-foreach (var input in weightInputs)
+var secondCustomer = new Customer
 {
-    if (decimal.TryParse(input, out decimal weight)
-        && weight > 0)
+    Id = 2,
+    Name = "Olena Shevchenko",
+    Phone = "0631234567"
+};
+
+var address = new DeliveryAddress(
+    "Poltava", "Sobornosti Street", "10", "25");
+
+var courier = new Courier(
+    1, "Andrii Kovalenko", "0671234567");
+
+List<DeliveryOrder> orders = [];
+
+for (int i = 1; i <= 5; i++)
+{
+    var order = new DeliveryOrder(
+        i,
+        i % 2 == 0 ? secondCustomer : customer,
+        address);
+
+    order.AddParcel(
+        new Parcel(i * 10 + 1, "Books", i * 2m));
+
+    order.AddParcel(
+        new Parcel(i * 10 + 2, "Accessories", 1m));
+
+    if (i % 2 == 0)
     {
-        Console.WriteLine(
-            $"Input '{input}': valid weight ({weight} kg)");
+        order.SetDeliveryMethod(
+            new ExpressDelivery());
+    }
+
+    if (i <= 3)
+    {
+        order.AssignCourier(courier);
+        order.StartDelivery();
+        order.CompleteDelivery();
+    }
+    else if (i == 4)
+    {
+        order.AssignCourier(courier);
+        order.StartDelivery();
     }
     else
     {
-        Console.WriteLine(
-            $"Input '{input}': invalid weight");
+        order.Cancel();
     }
+
+    orders.Add(order);
 }
 
-Console.WriteLine("\n=== 2. Argument Exceptions ===");
+Console.WriteLine("\n=== Report Generation ===");
 
-CheckException("Invalid parcel ID", () =>
-{
-    _ = new Parcel(0, "Books", 5m);
-});
-
-CheckException("Empty description", () =>
-{
-    _ = new Parcel(1, "", 5m);
-});
-
-CheckException("Negative weight", () =>
-{
-    _ = new Parcel(1, "Books", -5m);
-});
-
-CheckException("Invalid order ID", () =>
-{
-    _ = new DeliveryOrder(0, customer, address);
-});
-
-CheckException("Null customer", () =>
-{
-    _ = new DeliveryOrder(1, null!, address);
-});
-
-CheckException("Null delivery address", () =>
-{
-    _ = new DeliveryOrder(1, customer, null!);
-});
-
-Console.WriteLine("\n=== 3. Domain Rules ===");
-
-var order = new DeliveryOrder(1, customer, address);
-
-order.AddParcel(new Parcel(1, "Books", 5m));
-order.AddParcel(new Parcel(2, "Clothes", 3m));
-
-Console.WriteLine($"Order ID: {order.Id}");
-Console.WriteLine($"Initial status: {order.Status}");
-Console.WriteLine($"Total weight: {order.TotalWeight} kg");
-
-int initialCount = order.Parcels.Count;
-decimal initialWeight = order.TotalWeight;
-
-CheckException("Duplicate parcel", () =>
-{
-    order.AddParcel(new Parcel(1, "Duplicate", 10m));
-});
+var reports = DeliveryReportFactory
+    .CreateReports(orders);
 
 Console.WriteLine(
-    $"Parcel count unchanged: " +
-    $"{order.Parcels.Count == initialCount}");
+    $"Generated reports: {reports.Count}");
 
-Console.WriteLine(
-    $"Total weight unchanged: " +
-    $"{order.TotalWeight == initialWeight}");
+string filePath = Path.Combine(
+    AppContext.BaseDirectory,
+    "data",
+    "report.json");
 
-CheckException("Start without courier", () =>
+try
 {
-    order.StartDelivery();
-});
+    Console.WriteLine("\n=== JSON Export ===");
 
-Console.WriteLine(
-    $"Status unchanged: " +
-    $"{order.Status == DeliveryStatus.Created}");
+    await JsonReportStorage.SaveAsync(
+        filePath, reports);
 
-Console.WriteLine("\n=== 4. Event Safety ===");
+    Console.WriteLine("Report saved successfully.");
+    Console.WriteLine($"File: {filePath}");
 
-int eventCount = 0;
+    Console.WriteLine("\n=== JSON Import ===");
 
-order.DeliveryCompleted += (_, completedOrder) =>
-{
-    eventCount++;
+    var restoredReports =
+        await JsonReportStorage.LoadAsync(filePath);
+
+    foreach (var report in restoredReports)
+    {
+        Console.WriteLine(
+            $"Delivery #{report.DeliveryId} | " +
+            $"Customer: {report.CustomerName} | " +
+            $"Status: {report.Status} | " +
+            $"Parcels: {report.ParcelsCount} | " +
+            $"Weight: {report.TotalWeight} kg | " +
+            $"Cost: {report.Cost:F2} UAH");
+    }
+
+    Console.WriteLine("\n=== Statistics ===");
+
+    int completedCount = restoredReports.Count(
+        report => report.Status ==
+            nameof(DeliveryStatus.Delivered));
 
     Console.WriteLine(
-        $"[Event] Order #{completedOrder.Id} completed.");
-};
+        $"Total deliveries: {restoredReports.Count}");
 
-CheckException("Complete before delivery starts", () =>
-{
-    order.CompleteDelivery();
-});
-
-Console.WriteLine($"Events after failed operation: {eventCount}");
-
-var courier = new Courier(
-    1,
-    "Andrii Kovalenko",
-    "0671234567");
-
-order.AssignCourier(courier);
-
-CheckException("Add parcel after courier assignment", () =>
-{
-    order.AddParcel(new Parcel(3, "Documents", 1m));
-});
-
-CheckException("Change delivery method", () =>
-{
-    order.SetDeliveryMethod(new ExpressDelivery());
-});
-
-order.StartDelivery();
-order.CompleteDelivery();
-
-Console.WriteLine($"Final status: {order.Status}");
-Console.WriteLine($"Events after successful delivery: {eventCount}");
-
-CheckException("Complete delivery twice", () =>
-{
-    order.CompleteDelivery();
-});
-
-CheckException("Cancel delivered order", () =>
-{
-    order.Cancel();
-});
-
-Console.WriteLine(
-    $"Status remains delivered: " +
-    $"{order.Status == DeliveryStatus.Delivered}");
-
-Console.WriteLine($"Final event count: {eventCount}");
-
-Console.WriteLine("\n=== 5. Empty Order Validation ===");
-
-var emptyOrder = new DeliveryOrder(
-    2, customer, address);
-
-CheckException("Calculate cost of empty order", () =>
-{
-    emptyOrder.CalculateDeliveryCost(
-        new StandardDelivery());
-});
-
-emptyOrder.AssignCourier(courier);
-
-CheckException("Start empty delivery", () =>
-{
-    emptyOrder.StartDelivery();
-});
-
-Console.WriteLine(
-    $"Empty order status: {emptyOrder.Status}");
-
-Console.WriteLine("\n=== 6. Cancelled Order Validation ===");
-
-var cancelledOrder = new DeliveryOrder(
-    3, customer, address);
-
-cancelledOrder.Cancel();
-
-CheckException("Assign courier to cancelled order", () =>
-{
-    cancelledOrder.AssignCourier(courier);
-});
-
-CheckException("Cancel order twice", () =>
-{
-    cancelledOrder.Cancel();
-});
-
-Console.WriteLine(
-    $"Cancelled order status: {cancelledOrder.Status}");
-
-Console.WriteLine("\nLaboratory Work 06 completed.");
-
-static void CheckException(string testName, Action action)
-{
-    try
-    {
-        action();
-
-        Console.WriteLine(
-            $"[FAIL] {testName}: exception was expected.");
-    }
-    catch (DomainRuleViolationException ex)
-    {
-        Console.WriteLine(
-            $"[PASS] {testName}: {ex.Message}");
-    }
-    catch (ArgumentException ex)
-    {
-        Console.WriteLine(
-            $"[PASS] {testName}: {ex.GetType().Name}");
-    }
+    Console.WriteLine(
+        $"Completed deliveries: {completedCount}");
 }
+catch (FileNotFoundException ex)
+{
+    Console.WriteLine($"File not found: {ex.Message}");
+}
+catch (UnauthorizedAccessException ex)
+{
+    Console.WriteLine($"Access denied: {ex.Message}");
+}
+catch (IOException ex)
+{
+    Console.WriteLine($"File error: {ex.Message}");
+}
+catch (JsonException ex)
+{
+    Console.WriteLine($"JSON error: {ex.Message}");
+}
+
+Console.WriteLine("\n=== Error Handling Tests ===");
+
+string missingPath = Path.Combine(
+    AppContext.BaseDirectory,
+    "data",
+    $"{Guid.NewGuid()}.json");
+
+try
+{
+    await JsonReportStorage.LoadAsync(missingPath);
+}
+catch (FileNotFoundException)
+{
+    Console.WriteLine(
+        "[PASS] Missing file handled correctly.");
+}
+
+string invalidPath = Path.Combine(
+    AppContext.BaseDirectory,
+    "data",
+    "invalid.json");
+
+try
+{
+    Directory.CreateDirectory(
+        Path.GetDirectoryName(invalidPath)!);
+
+    await File.WriteAllTextAsync(
+        invalidPath, "{ invalid json }");
+
+    await JsonReportStorage.LoadAsync(invalidPath);
+}
+catch (JsonException)
+{
+    Console.WriteLine(
+        "[PASS] Invalid JSON handled correctly.");
+}
+catch (UnauthorizedAccessException ex)
+{
+    Console.WriteLine($"Access denied: {ex.Message}");
+}
+catch (IOException ex)
+{
+    Console.WriteLine($"File error: {ex.Message}");
+}
+
+Console.WriteLine(
+    "\nLaboratory Work 07 completed.");
