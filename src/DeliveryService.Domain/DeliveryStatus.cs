@@ -2,8 +2,9 @@
 
 public enum DeliveryStatus
 {
-    New,
-    InProgress,
-    Completed,
+    Created,
+    CourierAssigned,
+    InTransit,
+    Delivered,
     Cancelled
 }
