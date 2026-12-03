@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using DeliveryService.Domain;
 using DeliveryService.Domain.Data;
+using DeliveryService.Domain.Services;
 
 Console.OutputEncoding = Encoding.UTF8;
 
@@ -18,19 +19,6 @@ var orders = repository.GetAll();
 
 Console.WriteLine("\n=== Test Data ===");
 Console.WriteLine($"Total orders: {orders.Count}");
-
-Console.WriteLine("\n=== All Delivery Orders ===");
-
-foreach (var order in orders)
-{
-    Console.WriteLine(
-        $"Order #{order.Id} | " +
-        $"Customer: {order.Customer.Name} | " +
-        $"Weight: {order.TotalWeight} kg | " +
-        $"Status: {order.Status} | " +
-        $"Method: {order.DeliveryMethod.Name} | " +
-        $"Cost: {order.CalculateDeliveryCost(order.DeliveryMethod):F2} UAH");
-}
 
 Console.WriteLine("\n=== Repository Test ===");
 
@@ -53,4 +41,8 @@ bool removed = repository.Remove(testOrder);
 Console.WriteLine($"Removed: {removed}");
 Console.WriteLine($"After Remove: {repository.GetAll().Count}");
 
-Console.WriteLine("\nTest data created successfully.");
+Console.WriteLine("\n=== LINQ Statistics ===");
+
+DeliveryStatistics.PrintStatistics(repository.GetAll());
+
+Console.WriteLine("\nLaboratory Work 04 completed.");
