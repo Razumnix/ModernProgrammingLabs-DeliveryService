@@ -13,13 +13,13 @@ public class DeliveryOrder
 
     public IDeliveryMethod DeliveryMethod { get; private set; }
 
-    public event EventHandler<DeliveryOrder>? DeliveryCompleted;
-
     public IReadOnlyCollection<Parcel> Parcels =>
         _parcels.AsReadOnly();
 
     public decimal TotalWeight =>
         _parcels.Sum(parcel => parcel.Weight);
+
+    public event EventHandler<DeliveryOrder>? DeliveryCompleted;
 
     public DeliveryOrder(
         int id,
@@ -27,15 +27,8 @@ public class DeliveryOrder
         DeliveryAddress deliveryAddress)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
-
         ArgumentNullException.ThrowIfNull(customer);
         ArgumentNullException.ThrowIfNull(deliveryAddress);
-
-        ArgumentException.ThrowIfNullOrWhiteSpace(
-            customer.Name);
-
-        ArgumentException.ThrowIfNullOrWhiteSpace(
-            customer.Phone);
 
         Id = id;
         Customer = customer;
@@ -50,11 +43,11 @@ public class DeliveryOrder
         ArgumentNullException.ThrowIfNull(parcel);
 
         if (Status != DeliveryStatus.Created)
-            throw new InvalidOperationException(
+            throw new DomainRuleViolationException(
                 "Parcels can only be added to a created order.");
 
         if (_parcels.Any(p => p.Id == parcel.Id))
-            throw new InvalidOperationException(
+            throw new DomainRuleViolationException(
                 "Parcel already exists in this order.");
 
         _parcels.Add(parcel);
@@ -65,7 +58,7 @@ public class DeliveryOrder
         ArgumentNullException.ThrowIfNull(method);
 
         if (Status != DeliveryStatus.Created)
-            throw new InvalidOperationException(
+            throw new DomainRuleViolationException(
                 "Delivery method cannot be changed.");
 
         DeliveryMethod = method;
@@ -76,7 +69,7 @@ public class DeliveryOrder
         ArgumentNullException.ThrowIfNull(courier);
 
         if (Status != DeliveryStatus.Created)
-            throw new InvalidOperationException(
+            throw new DomainRuleViolationException(
                 "Courier can only be assigned to a created order.");
 
         Courier = courier;
@@ -89,11 +82,11 @@ public class DeliveryOrder
     public void StartDelivery()
     {
         if (Status != DeliveryStatus.CourierAssigned)
-            throw new InvalidOperationException(
+            throw new DomainRuleViolationException(
                 "Courier must be assigned first.");
 
         if (_parcels.Count == 0)
-            throw new InvalidOperationException(
+            throw new DomainRuleViolationException(
                 "Order must contain at least one parcel.");
 
         Status = DeliveryStatus.InTransit;
@@ -105,7 +98,7 @@ public class DeliveryOrder
     public void CompleteDelivery()
     {
         if (Status != DeliveryStatus.InTransit)
-            throw new InvalidOperationException(
+            throw new DomainRuleViolationException(
                 "Delivery must be in transit.");
 
         Status = DeliveryStatus.Delivered;
@@ -119,11 +112,11 @@ public class DeliveryOrder
     public void Cancel()
     {
         if (Status == DeliveryStatus.Delivered)
-            throw new InvalidOperationException(
+            throw new DomainRuleViolationException(
                 "Delivered order cannot be cancelled.");
 
         if (Status == DeliveryStatus.Cancelled)
-            throw new InvalidOperationException(
+            throw new DomainRuleViolationException(
                 "Delivery is already cancelled.");
 
         Status = DeliveryStatus.Cancelled;
@@ -135,7 +128,7 @@ public class DeliveryOrder
         ArgumentNullException.ThrowIfNull(method);
 
         if (_parcels.Count == 0)
-            throw new InvalidOperationException(
+            throw new DomainRuleViolationException(
                 "Order must contain at least one parcel.");
 
         return method.CalculateCost(TotalWeight);
