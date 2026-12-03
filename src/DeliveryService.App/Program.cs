@@ -4,12 +4,12 @@ using DeliveryService.Domain;
 Console.OutputEncoding = Encoding.UTF8;
 
 Console.WriteLine("Modern Programming Course");
-Console.WriteLine("Laboratory Work 03 - Modern C#");
+Console.WriteLine("Laboratory Work 06 - Exceptions and Validation");
 Console.WriteLine("Student: Разумних Вадім Владиславович");
 Console.WriteLine("Group: 401-ТК");
 Console.WriteLine("Variant: 5");
 Console.WriteLine("Domain: Delivery Service");
-Console.WriteLine(".NET: 10");
+Console.WriteLine($".NET: {Environment.Version.Major}");
 
 var customer = new Customer
 {
@@ -19,136 +19,217 @@ var customer = new Customer
     Email = "ivan@example.com"
 };
 
-var secondCustomer = new Customer
-{
-    Id = 2,
-    Name = "Olena Shevchenko",
-    Phone = "0631234567"
-};
-
-Console.WriteLine("\n=== Customers ===");
-
-Console.WriteLine($"Name: {customer.Name}");
-Console.WriteLine($"Phone: {customer.Phone}");
-Console.WriteLine($"Email: {customer.Email ?? "Not specified"}");
-
-Console.WriteLine($"Name: {secondCustomer.Name}");
-Console.WriteLine($"Phone: {secondCustomer.Phone}");
-Console.WriteLine($"Email: {secondCustomer.Email ?? "Not specified"}");
-
 var address = new DeliveryAddress(
-    "Poltava", "Sobornosti Street", "10", "25");
+    "Poltava",
+    "Sobornosti Street",
+    "10",
+    "25");
 
-var sameAddress = new DeliveryAddress(
-    "Poltava", "Sobornosti Street", "10", "25");
+Console.WriteLine("\n=== 1. Input Validation ===");
 
-var privateHouseAddress = new DeliveryAddress(
-    "Poltava", "European Street", "20");
+string[] weightInputs = ["5", "abc", "-3", "0", "15"];
 
-Console.WriteLine("\n=== Delivery Addresses ===");
+foreach (var input in weightInputs)
+{
+    if (decimal.TryParse(input, out decimal weight)
+        && weight > 0)
+    {
+        Console.WriteLine(
+            $"Input '{input}': valid weight ({weight} kg)");
+    }
+    else
+    {
+        Console.WriteLine(
+            $"Input '{input}': invalid weight");
+    }
+}
 
-Console.WriteLine($"Address: {address}");
-Console.WriteLine($"Private house: {privateHouseAddress}");
-Console.WriteLine($"Addresses are equal: {address == sameAddress}");
+Console.WriteLine("\n=== 2. Argument Exceptions ===");
 
-var courier = new Courier(
-    1, "Andrii Kovalenko", "0671234567");
+CheckException("Invalid parcel ID", () =>
+{
+    _ = new Parcel(0, "Books", 5m);
+});
 
-var parcel1 = new Parcel(1, "Books", 2m);
-var parcel2 = new Parcel(2, "Clothes", 5m);
-var parcel3 = new Parcel(3, "Equipment", 15m);
+CheckException("Empty description", () =>
+{
+    _ = new Parcel(1, "", 5m);
+});
+
+CheckException("Negative weight", () =>
+{
+    _ = new Parcel(1, "Books", -5m);
+});
+
+CheckException("Invalid order ID", () =>
+{
+    _ = new DeliveryOrder(0, customer, address);
+});
+
+CheckException("Null customer", () =>
+{
+    _ = new DeliveryOrder(1, null!, address);
+});
+
+CheckException("Null delivery address", () =>
+{
+    _ = new DeliveryOrder(1, customer, null!);
+});
+
+Console.WriteLine("\n=== 3. Domain Rules ===");
 
 var order = new DeliveryOrder(1, customer, address);
 
-order.AddParcel(parcel1);
-order.AddParcel(parcel2);
-order.AddParcel(parcel3);
+order.AddParcel(new Parcel(1, "Books", 5m));
+order.AddParcel(new Parcel(2, "Clothes", 3m));
 
-Console.WriteLine("\n=== Parcel Categories ===");
-
-foreach (var parcel in order.Parcels)
-{
-    Console.WriteLine(
-        $"{parcel.Description}: {parcel.Weight} kg - " +
-        parcel.GetParcelCategory());
-}
-
+Console.WriteLine($"Order ID: {order.Id}");
+Console.WriteLine($"Initial status: {order.Status}");
 Console.WriteLine($"Total weight: {order.TotalWeight} kg");
 
-Console.WriteLine("\n=== Delivery Methods ===");
+int initialCount = order.Parcels.Count;
+decimal initialWeight = order.TotalWeight;
 
-IDeliveryMethod method = new StandardDelivery();
+CheckException("Duplicate parcel", () =>
+{
+    order.AddParcel(new Parcel(1, "Duplicate", 10m));
+});
 
 Console.WriteLine(
-    $"{method.Name}: {order.CalculateDeliveryCost(method):F2} UAH");
-
-method = new ExpressDelivery();
+    $"Parcel count unchanged: " +
+    $"{order.Parcels.Count == initialCount}");
 
 Console.WriteLine(
-    $"{method.Name}: {order.CalculateDeliveryCost(method):F2} UAH");
+    $"Total weight unchanged: " +
+    $"{order.TotalWeight == initialWeight}");
 
-order.SetDeliveryMethod(method);
+CheckException("Start without courier", () =>
+{
+    order.StartDelivery();
+});
 
-Console.WriteLine("\n=== Delivery Process ===");
+Console.WriteLine(
+    $"Status unchanged: " +
+    $"{order.Status == DeliveryStatus.Created}");
 
-Console.WriteLine($"Status: {order.Status}");
-Console.WriteLine(order.GetStatusDescription());
+Console.WriteLine("\n=== 4. Event Safety ===");
+
+int eventCount = 0;
+
+order.DeliveryCompleted += (_, completedOrder) =>
+{
+    eventCount++;
+
+    Console.WriteLine(
+        $"[Event] Order #{completedOrder.Id} completed.");
+};
+
+CheckException("Complete before delivery starts", () =>
+{
+    order.CompleteDelivery();
+});
+
+Console.WriteLine($"Events after failed operation: {eventCount}");
+
+var courier = new Courier(
+    1,
+    "Andrii Kovalenko",
+    "0671234567");
 
 order.AssignCourier(courier);
 
-Console.WriteLine($"Courier: {order.Courier?.Name}");
-Console.WriteLine($"Status: {order.Status}");
-Console.WriteLine(order.GetStatusDescription());
+CheckException("Add parcel after courier assignment", () =>
+{
+    order.AddParcel(new Parcel(3, "Documents", 1m));
+});
+
+CheckException("Change delivery method", () =>
+{
+    order.SetDeliveryMethod(new ExpressDelivery());
+});
 
 order.StartDelivery();
-
-Console.WriteLine($"Status: {order.Status}");
-Console.WriteLine(order.GetStatusDescription());
-Console.WriteLine($"Category: {order.GetDeliveryCategory()}");
-
 order.CompleteDelivery();
 
-Console.WriteLine($"Status: {order.Status}");
-Console.WriteLine(order.GetStatusDescription());
-Console.WriteLine($"Category: {order.GetDeliveryCategory()}");
+Console.WriteLine($"Final status: {order.Status}");
+Console.WriteLine($"Events after successful delivery: {eventCount}");
 
-Console.WriteLine("\n=== Cancelled Order ===");
+CheckException("Complete delivery twice", () =>
+{
+    order.CompleteDelivery();
+});
+
+CheckException("Cancel delivered order", () =>
+{
+    order.Cancel();
+});
+
+Console.WriteLine(
+    $"Status remains delivered: " +
+    $"{order.Status == DeliveryStatus.Delivered}");
+
+Console.WriteLine($"Final event count: {eventCount}");
+
+Console.WriteLine("\n=== 5. Empty Order Validation ===");
+
+var emptyOrder = new DeliveryOrder(
+    2, customer, address);
+
+CheckException("Calculate cost of empty order", () =>
+{
+    emptyOrder.CalculateDeliveryCost(
+        new StandardDelivery());
+});
+
+emptyOrder.AssignCourier(courier);
+
+CheckException("Start empty delivery", () =>
+{
+    emptyOrder.StartDelivery();
+});
+
+Console.WriteLine(
+    $"Empty order status: {emptyOrder.Status}");
+
+Console.WriteLine("\n=== 6. Cancelled Order Validation ===");
 
 var cancelledOrder = new DeliveryOrder(
-    2, secondCustomer, privateHouseAddress);
+    3, customer, address);
 
 cancelledOrder.Cancel();
 
-Console.WriteLine($"Status: {cancelledOrder.Status}");
-Console.WriteLine(cancelledOrder.GetStatusDescription());
-
-Console.WriteLine("\n=== Validation ===");
-
-try
-{
-    order.Cancel();
-}
-catch (InvalidOperationException ex)
-{
-    Console.WriteLine(ex.Message);
-}
-
-try
+CheckException("Assign courier to cancelled order", () =>
 {
     cancelledOrder.AssignCourier(courier);
-}
-catch (InvalidOperationException ex)
-{
-    Console.WriteLine(ex.Message);
-}
+});
 
-try
+CheckException("Cancel order twice", () =>
 {
-    var invalidParcel = new Parcel(4, "Invalid", -1m);
-}
-catch (ArgumentException ex)
-{
-    Console.WriteLine(ex.Message);
-}
+    cancelledOrder.Cancel();
+});
 
-Console.WriteLine("\nLaboratory Work 03 completed.");
+Console.WriteLine(
+    $"Cancelled order status: {cancelledOrder.Status}");
+
+Console.WriteLine("\nLaboratory Work 06 completed.");
+
+static void CheckException(string testName, Action action)
+{
+    try
+    {
+        action();
+
+        Console.WriteLine(
+            $"[FAIL] {testName}: exception was expected.");
+    }
+    catch (DomainRuleViolationException ex)
+    {
+        Console.WriteLine(
+            $"[PASS] {testName}: {ex.Message}");
+    }
+    catch (ArgumentException ex)
+    {
+        Console.WriteLine(
+            $"[PASS] {testName}: {ex.GetType().Name}");
+    }
+}
