@@ -1,206 +1,63 @@
-﻿using System.Text;
-using System.Text.Json;
-using Microsoft.Extensions.Configuration;
-using DeliveryService.Domain;
-using DeliveryService.Domain.Reports;
+﻿using System.Diagnostics;
+using DeliveryService.Domain.External;
 
-Console.OutputEncoding = Encoding.UTF8;
+Console.OutputEncoding = System.Text.Encoding.UTF8;
 
 Console.WriteLine("Modern Programming Course");
-Console.WriteLine("Laboratory Work 07 - JSON, Files and Configuration");
+Console.WriteLine("Laboratory Work 08 - Async and HTTP");
 Console.WriteLine("Student: Разумних Вадім Владиславович");
 Console.WriteLine("Group: 401-ТК");
 Console.WriteLine("Variant: 5");
 Console.WriteLine("Domain: Delivery Service");
 Console.WriteLine(".NET: 10");
 
-IConfiguration configuration = new ConfigurationBuilder()
-    .SetBasePath(AppContext.BaseDirectory)
-    .AddJsonFile("appsettings.json", optional: false)
-    .Build();
-
-string reportPath =
-    configuration["ReportSettings:FilePath"]
-    ?? "data/report.json";
-
-bool writeIndented = configuration.GetValue<bool>(
-    "ReportSettings:WriteIndented", true);
-
-string filePath = Path.Combine(
-    AppContext.BaseDirectory, reportPath);
-
-Console.WriteLine("\n=== Configuration ===");
-Console.WriteLine($"Report path: {reportPath}");
-Console.WriteLine($"WriteIndented: {writeIndented}");
-
-var customer = new Customer
+using var httpClient = new HttpClient
 {
-    Id = 1,
-    Name = "Ivan Petrenko",
-    Phone = "0501234567",
-    Email = "ivan@example.com"
+    BaseAddress = new Uri(
+        "https://jsonplaceholder.typicode.com/")
 };
 
-var secondCustomer = new Customer
-{
-    Id = 2,
-    Name = "Olena Shevchenko",
-    Phone = "0631234567"
-};
+var userClient = new ExternalUserClient(httpClient);
 
-var address = new DeliveryAddress(
-    "Poltava", "Sobornosti Street", "10", "25");
+int[] userIds = [1, 2, 3];
 
-var courier = new Courier(
-    1, "Andrii Kovalenko", "0671234567");
+Console.WriteLine("\n=== External Customer Contacts ===");
+Console.WriteLine("Loading external contacts...");
 
-List<DeliveryOrder> orders = [];
+using var cts = new CancellationTokenSource(
+    TimeSpan.FromSeconds(10));
 
-for (int i = 1; i <= 5; i++)
-{
-    var order = new DeliveryOrder(
-        i,
-        i % 2 == 0 ? secondCustomer : customer,
-        address);
+Stopwatch stopwatch = Stopwatch.StartNew();
 
-    order.AddParcel(
-        new Parcel(i * 10 + 1, "Books", i * 2m));
+var tasks = userIds
+    .Select(id => userClient.GetUserAsync(
+        id, cts.Token))
+    .ToArray();
 
-    order.AddParcel(
-        new Parcel(i * 10 + 2, "Accessories", 1m));
+ExternalUser?[] users =
+    await Task.WhenAll(tasks);
 
-    if (i % 2 == 0)
-    {
-        order.SetDeliveryMethod(
-            new ExpressDelivery());
-    }
+stopwatch.Stop();
 
-    if (i <= 3)
-    {
-        order.AssignCourier(courier);
-        order.StartDelivery();
-        order.CompleteDelivery();
-    }
-    else if (i == 4)
-    {
-        order.AssignCourier(courier);
-        order.StartDelivery();
-    }
-    else
-    {
-        order.Cancel();
-    }
+var contacts = users
+    .OfType<ExternalUser>()
+    .ToList();
 
-    orders.Add(order);
-}
+Console.WriteLine($"Received: {contacts.Count}");
 
-Console.WriteLine("\n=== Report Generation ===");
-
-var reports = DeliveryReportFactory
-    .CreateReports(orders);
-
-Console.WriteLine(
-    $"Generated reports: {reports.Count}");
-
-try
-{
-    Console.WriteLine("\n=== JSON Export ===");
-
-    await JsonReportStorage.SaveAsync(
-        filePath, reports, writeIndented);
-
-    Console.WriteLine("Report saved successfully.");
-    Console.WriteLine($"File: {filePath}");
-
-    Console.WriteLine("\n=== JSON Import ===");
-
-    var restoredReports =
-        await JsonReportStorage.LoadAsync(filePath);
-
-    foreach (var report in restoredReports)
-    {
-        Console.WriteLine(
-            $"Delivery #{report.DeliveryId} | " +
-            $"Customer: {report.CustomerName} | " +
-            $"Status: {report.Status} | " +
-            $"Parcels: {report.ParcelsCount} | " +
-            $"Weight: {report.TotalWeight} kg | " +
-            $"Cost: {report.Cost:F2} UAH");
-    }
-
-    Console.WriteLine("\n=== Statistics ===");
-
-    int completedCount = restoredReports.Count(
-        report => report.Status ==
-            nameof(DeliveryStatus.Delivered));
-
-    Console.WriteLine(
-        $"Total deliveries: {restoredReports.Count}");
-
-    Console.WriteLine(
-        $"Completed deliveries: {completedCount}");
-}
-catch (FileNotFoundException ex)
-{
-    Console.WriteLine($"File not found: {ex.Message}");
-}
-catch (UnauthorizedAccessException ex)
-{
-    Console.WriteLine($"Access denied: {ex.Message}");
-}
-catch (IOException ex)
-{
-    Console.WriteLine($"File error: {ex.Message}");
-}
-catch (JsonException ex)
-{
-    Console.WriteLine($"JSON error: {ex.Message}");
-}
-
-Console.WriteLine("\n=== Error Handling Tests ===");
-
-string missingPath = Path.Combine(
-    AppContext.BaseDirectory,
-    $"{Guid.NewGuid()}.json");
-
-try
-{
-    await JsonReportStorage.LoadAsync(missingPath);
-}
-catch (FileNotFoundException)
+foreach (var contact in contacts)
 {
     Console.WriteLine(
-        "[PASS] Missing file handled correctly.");
-}
-
-string invalidPath = Path.Combine(
-    AppContext.BaseDirectory,
-    "data",
-    "invalid.json");
-
-try
-{
-    Directory.CreateDirectory(
-        Path.GetDirectoryName(invalidPath)!);
-
-    await File.WriteAllTextAsync(
-        invalidPath, "{ invalid json }");
-
-    await JsonReportStorage.LoadAsync(invalidPath);
-}
-catch (JsonException)
-{
-    Console.WriteLine(
-        "[PASS] Invalid JSON handled correctly.");
-}
-catch (UnauthorizedAccessException ex)
-{
-    Console.WriteLine($"Access denied: {ex.Message}");
-}
-catch (IOException ex)
-{
-    Console.WriteLine($"File error: {ex.Message}");
+        $"{contact.Id} | " +
+        $"{contact.Name} | " +
+        $"{contact.Email}");
 }
 
 Console.WriteLine(
-    "\nLaboratory Work 07 completed.");
+    $"Execution time: {stopwatch.ElapsedMilliseconds} ms");
+
+Console.WriteLine("\n=== Domain Safety ===");
+Console.WriteLine("Contacts are demonstration data.");
+Console.WriteLine("No delivery orders were created.");
+
+Console.WriteLine("\nLaboratory Work 08 completed.");
