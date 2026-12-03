@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Text.Json;
 using DeliveryService.Domain.External;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -11,53 +12,100 @@ Console.WriteLine("Variant: 5");
 Console.WriteLine("Domain: Delivery Service");
 Console.WriteLine(".NET: 10");
 
-using var httpClient = new HttpClient
+try
 {
-    BaseAddress = new Uri(
-        "https://jsonplaceholder.typicode.com/")
-};
+    string configPath = Path.Combine(
+        AppContext.BaseDirectory,
+        "appsettings.json");
 
-var userClient = new ExternalUserClient(httpClient);
+    string configJson =
+        await File.ReadAllTextAsync(configPath);
 
-int[] userIds = [1, 2, 3];
+    using JsonDocument config =
+        JsonDocument.Parse(configJson);
 
-Console.WriteLine("\n=== External Customer Contacts ===");
-Console.WriteLine("Loading external contacts...");
+    string baseUrl = config.RootElement
+        .GetProperty("ExternalApi")
+        .GetProperty("BaseUrl")
+        .GetString()
+        ?? throw new InvalidOperationException(
+            "External API URL is missing.");
 
-using var cts = new CancellationTokenSource(
-    TimeSpan.FromSeconds(10));
+    Console.WriteLine("\n=== Configuration ===");
+    Console.WriteLine($"API URL: {baseUrl}");
 
-Stopwatch stopwatch = Stopwatch.StartNew();
+    using var httpClient = new HttpClient
+    {
+        BaseAddress = new Uri(baseUrl)
+    };
 
-var tasks = userIds
-    .Select(id => userClient.GetUserAsync(
-        id, cts.Token))
-    .ToArray();
+    var userClient = new ExternalUserClient(httpClient);
 
-ExternalUser?[] users =
-    await Task.WhenAll(tasks);
+    int[] userIds = [1, 2, 3];
 
-stopwatch.Stop();
+    Console.WriteLine("\n=== External Customer Contacts ===");
+    Console.WriteLine("Loading external contacts...");
 
-var contacts = users
-    .OfType<ExternalUser>()
-    .ToList();
+    using var cts = new CancellationTokenSource(
+        TimeSpan.FromSeconds(10));
 
-Console.WriteLine($"Received: {contacts.Count}");
+    Stopwatch stopwatch = Stopwatch.StartNew();
 
-foreach (var contact in contacts)
+    var tasks = userIds
+        .Select(id => userClient.GetUserAsync(
+            id, cts.Token))
+        .ToArray();
+
+    ExternalUser?[] users =
+        await Task.WhenAll(tasks);
+
+    stopwatch.Stop();
+
+    var contacts = users
+        .OfType<ExternalUser>()
+        .ToList();
+
+    Console.WriteLine($"Received: {contacts.Count}");
+
+    foreach (var contact in contacts)
+    {
+        Console.WriteLine(
+            $"{contact.Id} | " +
+            $"{contact.Name} | " +
+            $"{contact.Email}");
+    }
+
+    Console.WriteLine(
+        $"Execution time: {stopwatch.ElapsedMilliseconds} ms");
+
+    Console.WriteLine("\n=== Domain Safety ===");
+    Console.WriteLine("Contacts are demonstration data.");
+    Console.WriteLine("No delivery orders were created.");
+}
+catch (OperationCanceledException)
 {
     Console.WriteLine(
-        $"{contact.Id} | " +
-        $"{contact.Name} | " +
-        $"{contact.Email}");
+        "Request cancelled or timeout exceeded.");
 }
-
-Console.WriteLine(
-    $"Execution time: {stopwatch.ElapsedMilliseconds} ms");
-
-Console.WriteLine("\n=== Domain Safety ===");
-Console.WriteLine("Contacts are demonstration data.");
-Console.WriteLine("No delivery orders were created.");
+catch (HttpRequestException ex)
+{
+    Console.WriteLine(
+        $"HTTP error: {ex.Message}");
+}
+catch (JsonException ex)
+{
+    Console.WriteLine(
+        $"JSON error: {ex.Message}");
+}
+catch (IOException ex)
+{
+    Console.WriteLine(
+        $"File error: {ex.Message}");
+}
+catch (InvalidOperationException ex)
+{
+    Console.WriteLine(
+        $"Configuration error: {ex.Message}");
+}
 
 Console.WriteLine("\nLaboratory Work 08 completed.");
