@@ -13,6 +13,8 @@ public class DeliveryOrder
 
     public IDeliveryMethod DeliveryMethod { get; private set; }
 
+    public event EventHandler<DeliveryOrder>? DeliveryCompleted;
+
     public IReadOnlyCollection<Parcel> Parcels =>
         _parcels.AsReadOnly();
 
@@ -75,6 +77,9 @@ public class DeliveryOrder
 
         Courier = courier;
         Status = DeliveryStatus.CourierAssigned;
+
+        DomainLogger.Logger(
+            $"Order #{Id}: Courier {courier.Name} assigned.");
     }
 
     public void StartDelivery()
@@ -88,6 +93,9 @@ public class DeliveryOrder
                 "Order must contain at least one parcel.");
 
         Status = DeliveryStatus.InTransit;
+
+        DomainLogger.Logger(
+            $"Order #{Id}: Delivery started.");
     }
 
     public void CompleteDelivery()
@@ -97,6 +105,11 @@ public class DeliveryOrder
                 "Delivery must be in transit.");
 
         Status = DeliveryStatus.Delivered;
+
+        DomainLogger.Logger(
+            $"Order #{Id}: Delivery completed.");
+
+        DeliveryCompleted?.Invoke(this, this);
     }
 
     public void Cancel()
