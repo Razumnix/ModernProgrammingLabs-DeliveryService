@@ -78,6 +78,59 @@ try
     Console.WriteLine(
         $"Execution time: {stopwatch.ElapsedMilliseconds} ms");
 
+    Console.WriteLine("\n=== Performance Comparison ===");
+
+    using var sequentialCts =
+        new CancellationTokenSource(
+            TimeSpan.FromSeconds(10));
+
+    Stopwatch sequentialTimer =
+        Stopwatch.StartNew();
+
+    foreach (int id in userIds)
+    {
+        await userClient.GetUserAsync(
+            id, sequentialCts.Token);
+    }
+
+    sequentialTimer.Stop();
+
+    using var concurrentCts =
+        new CancellationTokenSource(
+            TimeSpan.FromSeconds(10));
+
+    Stopwatch concurrentTimer =
+        Stopwatch.StartNew();
+
+    await Task.WhenAll(
+        userIds.Select(id =>
+            userClient.GetUserAsync(
+                id, concurrentCts.Token)));
+
+    concurrentTimer.Stop();
+
+    Console.WriteLine(
+        $"Sequential requests: " +
+        $"{sequentialTimer.ElapsedMilliseconds} ms");
+
+    Console.WriteLine(
+        $"Concurrent requests: " +
+        $"{concurrentTimer.ElapsedMilliseconds} ms");
+
+    if (concurrentTimer.Elapsed < sequentialTimer.Elapsed)
+    {
+        Console.WriteLine(
+            "Concurrent requests were faster.");
+    }
+    else
+    {
+        Console.WriteLine(
+            "Sequential requests were faster or equal.");
+    }
+
+    Console.WriteLine(
+        "Results depend on network and server load.");
+
     Console.WriteLine("\n=== Domain Safety ===");
     Console.WriteLine("Contacts are demonstration data.");
     Console.WriteLine("No delivery orders were created.");
