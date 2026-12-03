@@ -88,7 +88,20 @@ Console.WriteLine(
     $"Order #{lightOrder.Id} is heavy: " +
     $"{DeliveryPolicies.IsHeavy(lightOrder)}");
 
-Console.WriteLine("\n=== Action Logger ===");
+Console.WriteLine("\n=== Event Subscribers ===");
+
+var notificationService =
+    new CustomerNotificationService();
+
+var loggingService =
+    new LoggingService();
+
+order.DeliveryCompleted += notificationService.Handle;
+order.DeliveryCompleted += loggingService.Handle;
+
+Console.WriteLine("Two subscribers registered.");
+
+Console.WriteLine("\n=== Action Logger and Events ===");
 
 order.AssignCourier(courier);
 order.StartDelivery();
@@ -96,4 +109,9 @@ order.CompleteDelivery();
 
 Console.WriteLine($"Final status: {order.Status}");
 
-Console.WriteLine("\nDelegates and lambdas completed.");
+order.DeliveryCompleted -= notificationService.Handle;
+order.DeliveryCompleted -= loggingService.Handle;
+
+Console.WriteLine("\nSubscribers unsubscribed.");
+
+Console.WriteLine("\nDelegates and events completed.");
