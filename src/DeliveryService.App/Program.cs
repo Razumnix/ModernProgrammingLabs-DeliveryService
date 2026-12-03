@@ -1,48 +1,99 @@
 ﻿using System.Text;
 using DeliveryService.Domain;
-using DeliveryService.Domain.Data;
 using DeliveryService.Domain.Services;
 
 Console.OutputEncoding = Encoding.UTF8;
 
 Console.WriteLine("Modern Programming Course");
-Console.WriteLine("Laboratory Work 04 - Collections, Generics and LINQ");
+Console.WriteLine("Laboratory Work 05 - Delegates and Events");
 Console.WriteLine("Student: Разумних Вадім Владиславович");
 Console.WriteLine("Group: 401-ТК");
 Console.WriteLine("Variant: 5");
 Console.WriteLine("Domain: Delivery Service");
 Console.WriteLine(".NET: 10");
 
-var repository = TestData.CreateOrders();
+var customer = new Customer
+{
+    Id = 1,
+    Name = "Ivan Petrenko",
+    Phone = "0501234567",
+    Email = "ivan@example.com"
+};
 
-var orders = repository.GetAll();
+var courier = new Courier(
+    1,
+    "Andrii Kovalenko",
+    "0671111111");
 
-Console.WriteLine("\n=== Test Data ===");
-Console.WriteLine($"Total orders: {orders.Count}");
+var address = new DeliveryAddress(
+    "Poltava",
+    "Sobornosti Street",
+    "10",
+    "25");
 
-Console.WriteLine("\n=== Repository Test ===");
+var order = new DeliveryOrder(
+    1,
+    customer,
+    address);
 
-var testOrder = new DeliveryOrder(
-    21,
-    new Customer
-    {
-        Id = 6,
-        Name = "Test Customer",
-        Phone = "0500000000"
-    },
-    new DeliveryAddress("Poltava", "Test Street", "1"));
+order.AddParcel(new Parcel(
+    1, "Equipment", 15m));
 
-repository.Add(testOrder);
+order.AddParcel(new Parcel(
+    2, "Electronics", 10m));
 
-Console.WriteLine($"After Add: {repository.GetAll().Count}");
+order.SetDeliveryMethod(new StandardDelivery());
 
-bool removed = repository.Remove(testOrder);
+Console.WriteLine("\n=== Delivery Order ===");
 
-Console.WriteLine($"Removed: {removed}");
-Console.WriteLine($"After Remove: {repository.GetAll().Count}");
+Console.WriteLine($"Order ID: {order.Id}");
+Console.WriteLine($"Customer: {order.Customer.Name}");
+Console.WriteLine($"Address: {order.DeliveryAddress}");
+Console.WriteLine($"Total weight: {order.TotalWeight} kg");
+Console.WriteLine($"Method: {order.DeliveryMethod.Name}");
 
-Console.WriteLine("\n=== LINQ Statistics ===");
+Console.WriteLine("\n=== Func and Lambda Expressions ===");
 
-DeliveryStatistics.PrintStatistics(repository.GetAll());
+decimal regularCost = DeliveryPolicies.CalculateCost(
+    order,
+    DeliveryPolicies.RegularCost);
 
-Console.WriteLine("\nLaboratory Work 04 completed.");
+decimal discountedCost = DeliveryPolicies.CalculateCost(
+    order,
+    DeliveryPolicies.DiscountedCost);
+
+decimal priorityCost = DeliveryPolicies.CalculateCost(
+    order,
+    DeliveryPolicies.PriorityCost);
+
+Console.WriteLine($"Regular cost: {regularCost:F2} UAH");
+Console.WriteLine($"Discounted cost: {discountedCost:F2} UAH");
+Console.WriteLine($"Priority cost: {priorityCost:F2} UAH");
+
+Console.WriteLine("\n=== Predicate ===");
+
+var lightOrder = new DeliveryOrder(
+    2,
+    customer,
+    address);
+
+lightOrder.AddParcel(new Parcel(
+    3, "Documents", 2m));
+
+Console.WriteLine(
+    $"Order #{order.Id} is heavy: " +
+    $"{DeliveryPolicies.IsHeavy(order)}");
+
+Console.WriteLine(
+    $"Order #{lightOrder.Id} is heavy: " +
+    $"{DeliveryPolicies.IsHeavy(lightOrder)}");
+
+Console.WriteLine("\n=== Action Logger ===");
+
+order.AssignCourier(courier);
+order.StartDelivery();
+order.CompleteDelivery();
+
+Console.WriteLine($"Final status: {order.Status}");
+
+Console.WriteLine("\nDelegates and lambdas completed.");
