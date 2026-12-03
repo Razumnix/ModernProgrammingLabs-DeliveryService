@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using DeliveryService.Domain;
 using DeliveryService.Domain.Services;
+using DeliveryService.Domain.Extensions;
 
 Console.OutputEncoding = Encoding.UTF8;
 
@@ -80,6 +81,8 @@ var lightOrder = new DeliveryOrder(
 lightOrder.AddParcel(new Parcel(
     3, "Documents", 2m));
 
+lightOrder.SetDeliveryMethod(new ExpressDelivery());
+
 Console.WriteLine(
     $"Order #{order.Id} is heavy: " +
     $"{DeliveryPolicies.IsHeavy(order)}");
@@ -114,4 +117,29 @@ order.DeliveryCompleted -= loggingService.Handle;
 
 Console.WriteLine("\nSubscribers unsubscribed.");
 
-Console.WriteLine("\nDelegates and events completed.");
+Console.WriteLine("\n=== Extension Methods ===");
+
+Console.WriteLine(
+    $"Order #{order.Id} is heavy: {order.IsHeavy()}");
+
+Console.WriteLine(
+    $"Order #{lightOrder.Id} is heavy: {lightOrder.IsHeavy()}");
+
+Console.WriteLine(order.GetSummary());
+Console.WriteLine(lightOrder.GetSummary());
+
+Console.WriteLine("\n=== C# 14 Extension Blocks ===");
+
+Console.WriteLine(
+    $"Order #{order.Id} is express: {order.IsExpress()}");
+
+Console.WriteLine(
+    $"Order #{lightOrder.Id} is express: {lightOrder.IsExpress()}");
+
+Console.WriteLine(
+    $"Order #{order.Id} is delivered: {order.IsDelivered()}");
+
+Console.WriteLine(
+    $"Order #{lightOrder.Id} is delivered: {lightOrder.IsDelivered()}");
+
+Console.WriteLine("\nLaboratory Work 05 completed.");
