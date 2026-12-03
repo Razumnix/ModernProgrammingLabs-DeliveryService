@@ -6,7 +6,7 @@ public class DeliveryOrder
 
     public int Id { get; }
     public Customer Customer { get; }
-    public string DeliveryAddress { get; }
+    public DeliveryAddress DeliveryAddress { get; }
     public Courier? Courier { get; private set; }
     public DeliveryStatus Status { get; private set; }
 
@@ -19,17 +19,14 @@ public class DeliveryOrder
     public DeliveryOrder(
         int id,
         Customer customer,
-        string deliveryAddress)
+        DeliveryAddress deliveryAddress)
     {
         if (id <= 0)
             throw new ArgumentException(
                 "Order ID must be positive.");
 
         ArgumentNullException.ThrowIfNull(customer);
-
-        if (string.IsNullOrWhiteSpace(deliveryAddress))
-            throw new ArgumentException(
-                "Delivery address cannot be empty.");
+        ArgumentNullException.ThrowIfNull(deliveryAddress);
 
         Id = id;
         Customer = customer;
@@ -101,7 +98,9 @@ public class DeliveryOrder
 
         Status = DeliveryStatus.Cancelled;
     }
-    public decimal CalculateDeliveryCost(IDeliveryMethod method)
+
+    public decimal CalculateDeliveryCost(
+        IDeliveryMethod method)
     {
         ArgumentNullException.ThrowIfNull(method);
 
