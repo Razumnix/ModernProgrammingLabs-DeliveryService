@@ -11,8 +11,20 @@ Console.WriteLine("Variant: 5");
 Console.WriteLine("Domain: Delivery Service");
 Console.WriteLine(".NET: 10");
 
-var customer = new Customer(
-    1, "Ivan Petrenko", "0501234567");
+var customer = new Customer
+{
+    Id = 1,
+    Name = "Ivan Petrenko",
+    Phone = "0501234567",
+    Email = "ivan@example.com"
+};
+
+var secondCustomer = new Customer
+{
+    Id = 2,
+    Name = "Olena Shevchenko",
+    Phone = "0631234567"
+};
 
 var courier = new Courier(
     1, "Andrii Kovalenko", "0671234567");
@@ -26,7 +38,20 @@ var sameAddress = new DeliveryAddress(
 var privateHouseAddress = new DeliveryAddress(
     "Poltava", "European Street", "20");
 
+Console.WriteLine("\n=== Customers ===");
+
+Console.WriteLine($"Name: {customer.Name}");
+Console.WriteLine($"Phone: {customer.Phone}");
+Console.WriteLine($"Email: {customer.Email ?? "Not specified"}");
+
+Console.WriteLine();
+
+Console.WriteLine($"Name: {secondCustomer.Name}");
+Console.WriteLine($"Phone: {secondCustomer.Phone}");
+Console.WriteLine($"Email: {secondCustomer.Email ?? "Not specified"}");
+
 Console.WriteLine("\n=== Delivery Addresses ===");
+
 Console.WriteLine($"Address: {address}");
 Console.WriteLine($"Private house: {privateHouseAddress}");
 Console.WriteLine($"Addresses are equal: {address == sameAddress}");
@@ -37,6 +62,7 @@ order.AddParcel(new Parcel(1, "Books", 2.5m));
 order.AddParcel(new Parcel(2, "Clothes", 1.5m));
 
 Console.WriteLine("\n=== Delivery Order ===");
+
 Console.WriteLine($"Order ID: {order.Id}");
 Console.WriteLine($"Customer: {order.Customer.Name}");
 Console.WriteLine($"Address: {order.DeliveryAddress}");
