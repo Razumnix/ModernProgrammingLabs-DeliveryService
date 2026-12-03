@@ -36,7 +36,7 @@ public class ParcelTests
 
     [Theory]
     [InlineData(0)]
-    [InlineData(-5)]
+    [InlineData(-2)]
     public void Constructor_InvalidWeight_ThrowsException(
         int weight)
     {
