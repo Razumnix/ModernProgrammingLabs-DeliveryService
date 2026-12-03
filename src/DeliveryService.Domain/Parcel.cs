@@ -8,20 +8,18 @@ public class Parcel
 
     public Parcel(int id, string description, decimal weight)
     {
-        if (id <= 0)
-            throw new ArgumentException(
-                "Parcel ID must be positive.");
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
 
-        if (string.IsNullOrWhiteSpace(description))
-            throw new ArgumentException(
-                "Description cannot be empty.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(description);
 
         if (weight <= 0)
-            throw new ArgumentException(
+            throw new ArgumentOutOfRangeException(
+                nameof(weight),
+                weight,
                 "Weight must be greater than zero.");
 
         Id = id;
-        Description = description;
+        Description = description.Trim();
         Weight = weight;
     }
 

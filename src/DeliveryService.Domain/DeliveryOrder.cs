@@ -26,12 +26,16 @@ public class DeliveryOrder
         Customer customer,
         DeliveryAddress deliveryAddress)
     {
-        if (id <= 0)
-            throw new ArgumentException(
-                "Order ID must be positive.");
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
 
         ArgumentNullException.ThrowIfNull(customer);
         ArgumentNullException.ThrowIfNull(deliveryAddress);
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(
+            customer.Name);
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(
+            customer.Phone);
 
         Id = id;
         Customer = customer;
