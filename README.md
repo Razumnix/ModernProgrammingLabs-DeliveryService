@@ -19,4 +19,4 @@
 - DeliveryService.App — консольний застосунок.
 - DeliveryService.Domain — бібліотека класів предметної області.
 
-- Лабораторна робота №9  Модульне тестування у C# (Unit Testing).
+- Лабораторна робота №10  Принципи SOLID, Dependency Injection та Logging.
