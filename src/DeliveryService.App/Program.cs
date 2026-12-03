@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
 using DeliveryService.Domain;
 using DeliveryService.Domain.Reports;
 
@@ -12,6 +13,25 @@ Console.WriteLine("Group: 401-ТК");
 Console.WriteLine("Variant: 5");
 Console.WriteLine("Domain: Delivery Service");
 Console.WriteLine(".NET: 10");
+
+IConfiguration configuration = new ConfigurationBuilder()
+    .SetBasePath(AppContext.BaseDirectory)
+    .AddJsonFile("appsettings.json", optional: false)
+    .Build();
+
+string reportPath =
+    configuration["ReportSettings:FilePath"]
+    ?? "data/report.json";
+
+bool writeIndented = configuration.GetValue<bool>(
+    "ReportSettings:WriteIndented", true);
+
+string filePath = Path.Combine(
+    AppContext.BaseDirectory, reportPath);
+
+Console.WriteLine("\n=== Configuration ===");
+Console.WriteLine($"Report path: {reportPath}");
+Console.WriteLine($"WriteIndented: {writeIndented}");
 
 var customer = new Customer
 {
@@ -82,17 +102,12 @@ var reports = DeliveryReportFactory
 Console.WriteLine(
     $"Generated reports: {reports.Count}");
 
-string filePath = Path.Combine(
-    AppContext.BaseDirectory,
-    "data",
-    "report.json");
-
 try
 {
     Console.WriteLine("\n=== JSON Export ===");
 
     await JsonReportStorage.SaveAsync(
-        filePath, reports);
+        filePath, reports, writeIndented);
 
     Console.WriteLine("Report saved successfully.");
     Console.WriteLine($"File: {filePath}");
@@ -146,7 +161,6 @@ Console.WriteLine("\n=== Error Handling Tests ===");
 
 string missingPath = Path.Combine(
     AppContext.BaseDirectory,
-    "data",
     $"{Guid.NewGuid()}.json");
 
 try
