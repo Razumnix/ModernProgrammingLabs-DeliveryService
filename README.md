@@ -19,4 +19,4 @@
 - DeliveryService.App — консольний застосунок.
 - DeliveryService.Domain — бібліотека класів предметної області.
 
-- Лабораторна робота №5 — Delegates, Lambda Expressions, Events та Extension Methods. Реалізовано Func, Action, Predicate, подію DeliveryCompleted із двома підписниками, методи розширення та C# 14 extension blocks.
+- Лабораторна робота №6 — Винятки та валідація.
