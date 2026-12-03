@@ -6,9 +6,12 @@ public class DeliveryOrder
 
     public int Id { get; }
     public Customer Customer { get; }
-    public string DeliveryAddress { get; }
+    public DeliveryAddress DeliveryAddress { get; }
     public Courier? Courier { get; private set; }
+
     public DeliveryStatus Status { get; private set; }
+
+    public IDeliveryMethod DeliveryMethod { get; private set; }
 
     public IReadOnlyCollection<Parcel> Parcels =>
         _parcels.AsReadOnly();
@@ -19,31 +22,30 @@ public class DeliveryOrder
     public DeliveryOrder(
         int id,
         Customer customer,
-        string deliveryAddress)
+        DeliveryAddress deliveryAddress)
     {
         if (id <= 0)
             throw new ArgumentException(
                 "Order ID must be positive.");
 
         ArgumentNullException.ThrowIfNull(customer);
-
-        if (string.IsNullOrWhiteSpace(deliveryAddress))
-            throw new ArgumentException(
-                "Delivery address cannot be empty.");
+        ArgumentNullException.ThrowIfNull(deliveryAddress);
 
         Id = id;
         Customer = customer;
         DeliveryAddress = deliveryAddress;
-        Status = DeliveryStatus.New;
+
+        Status = DeliveryStatus.Created;
+        DeliveryMethod = new StandardDelivery();
     }
 
     public void AddParcel(Parcel parcel)
     {
         ArgumentNullException.ThrowIfNull(parcel);
 
-        if (Status != DeliveryStatus.New)
+        if (Status != DeliveryStatus.Created)
             throw new InvalidOperationException(
-                "Parcels can only be added to a new order.");
+                "Parcels can only be added to a created order.");
 
         if (_parcels.Any(p => p.Id == parcel.Id))
             throw new InvalidOperationException(
@@ -52,24 +54,32 @@ public class DeliveryOrder
         _parcels.Add(parcel);
     }
 
+    public void SetDeliveryMethod(IDeliveryMethod method)
+    {
+        ArgumentNullException.ThrowIfNull(method);
+
+        if (Status != DeliveryStatus.Created)
+            throw new InvalidOperationException(
+                "Delivery method cannot be changed.");
+
+        DeliveryMethod = method;
+    }
+
     public void AssignCourier(Courier courier)
     {
         ArgumentNullException.ThrowIfNull(courier);
 
-        if (Status != DeliveryStatus.New)
+        if (Status != DeliveryStatus.Created)
             throw new InvalidOperationException(
-                "Courier can only be assigned to a new order.");
+                "Courier can only be assigned to a created order.");
 
         Courier = courier;
+        Status = DeliveryStatus.CourierAssigned;
     }
 
     public void StartDelivery()
     {
-        if (Status != DeliveryStatus.New)
-            throw new InvalidOperationException(
-                "Only a new order can be started.");
-
-        if (Courier is null)
+        if (Status != DeliveryStatus.CourierAssigned)
             throw new InvalidOperationException(
                 "Courier must be assigned first.");
 
@@ -77,23 +87,23 @@ public class DeliveryOrder
             throw new InvalidOperationException(
                 "Order must contain at least one parcel.");
 
-        Status = DeliveryStatus.InProgress;
+        Status = DeliveryStatus.InTransit;
     }
 
     public void CompleteDelivery()
     {
-        if (Status != DeliveryStatus.InProgress)
+        if (Status != DeliveryStatus.InTransit)
             throw new InvalidOperationException(
-                "Delivery must be in progress.");
+                "Delivery must be in transit.");
 
-        Status = DeliveryStatus.Completed;
+        Status = DeliveryStatus.Delivered;
     }
 
     public void Cancel()
     {
-        if (Status == DeliveryStatus.Completed)
+        if (Status == DeliveryStatus.Delivered)
             throw new InvalidOperationException(
-                "Completed delivery cannot be cancelled.");
+                "Delivered order cannot be cancelled.");
 
         if (Status == DeliveryStatus.Cancelled)
             throw new InvalidOperationException(
@@ -101,7 +111,9 @@ public class DeliveryOrder
 
         Status = DeliveryStatus.Cancelled;
     }
-    public decimal CalculateDeliveryCost(IDeliveryMethod method)
+
+    public decimal CalculateDeliveryCost(
+        IDeliveryMethod method)
     {
         ArgumentNullException.ThrowIfNull(method);
 
@@ -110,5 +122,31 @@ public class DeliveryOrder
                 "Order must contain at least one parcel.");
 
         return method.CalculateCost(TotalWeight);
+    }
+
+    public string GetStatusDescription()
+    {
+        return Status switch
+        {
+            DeliveryStatus.Created => "Order created",
+            DeliveryStatus.CourierAssigned => "Courier assigned",
+            DeliveryStatus.InTransit => "Order is in transit",
+            DeliveryStatus.Delivered => "Order delivered",
+            DeliveryStatus.Cancelled => "Order cancelled",
+            _ => "Unknown status"
+        };
+    }
+
+    public string GetDeliveryCategory()
+    {
+        return this switch
+        {
+            {
+                Status: DeliveryStatus.InTransit,
+                DeliveryMethod: ExpressDelivery
+            } => "PriorityDelivery",
+
+            _ => "RegularDelivery"
+        };
     }
 }

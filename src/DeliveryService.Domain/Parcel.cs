@@ -9,16 +9,29 @@ public class Parcel
     public Parcel(int id, string description, decimal weight)
     {
         if (id <= 0)
-            throw new ArgumentException("Parcel ID must be positive.");
+            throw new ArgumentException(
+                "Parcel ID must be positive.");
 
         if (string.IsNullOrWhiteSpace(description))
-            throw new ArgumentException("Description cannot be empty.");
+            throw new ArgumentException(
+                "Description cannot be empty.");
 
         if (weight <= 0)
-            throw new ArgumentException("Weight must be greater than zero.");
+            throw new ArgumentException(
+                "Weight must be greater than zero.");
 
         Id = id;
         Description = description;
         Weight = weight;
+    }
+
+    public string GetParcelCategory()
+    {
+        return Weight switch
+        {
+            <= 2m => "Small",
+            <= 10m => "Medium",
+            _ => "Heavy"
+        };
     }
 }
