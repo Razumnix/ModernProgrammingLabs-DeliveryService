@@ -3,4 +3,5 @@
     <Project Path="src/DeliveryService.App/DeliveryService.App.csproj" />
     <Project Path="src/DeliveryService.Domain/DeliveryService.Domain.csproj" />
   </Folder>
+  <Project Path="DeliveryService.Tests/DeliveryService.Tests.csproj" Id="44784c87-393a-4923-8e1b-2dc59c46301e" />
 </Solution>
