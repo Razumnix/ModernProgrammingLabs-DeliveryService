@@ -1,154 +1,48 @@
 ﻿using System.Text;
 using DeliveryService.Domain;
+using DeliveryService.Domain.Data;
+using DeliveryService.Domain.Services;
 
 Console.OutputEncoding = Encoding.UTF8;
 
 Console.WriteLine("Modern Programming Course");
-Console.WriteLine("Laboratory Work 03 - Modern C#");
+Console.WriteLine("Laboratory Work 04 - Collections, Generics and LINQ");
 Console.WriteLine("Student: Разумних Вадім Владиславович");
 Console.WriteLine("Group: 401-ТК");
 Console.WriteLine("Variant: 5");
 Console.WriteLine("Domain: Delivery Service");
 Console.WriteLine(".NET: 10");
 
-var customer = new Customer
-{
-    Id = 1,
-    Name = "Ivan Petrenko",
-    Phone = "0501234567",
-    Email = "ivan@example.com"
-};
+var repository = TestData.CreateOrders();
 
-var secondCustomer = new Customer
-{
-    Id = 2,
-    Name = "Olena Shevchenko",
-    Phone = "0631234567"
-};
+var orders = repository.GetAll();
 
-Console.WriteLine("\n=== Customers ===");
+Console.WriteLine("\n=== Test Data ===");
+Console.WriteLine($"Total orders: {orders.Count}");
 
-Console.WriteLine($"Name: {customer.Name}");
-Console.WriteLine($"Phone: {customer.Phone}");
-Console.WriteLine($"Email: {customer.Email ?? "Not specified"}");
+Console.WriteLine("\n=== Repository Test ===");
 
-Console.WriteLine($"Name: {secondCustomer.Name}");
-Console.WriteLine($"Phone: {secondCustomer.Phone}");
-Console.WriteLine($"Email: {secondCustomer.Email ?? "Not specified"}");
+var testOrder = new DeliveryOrder(
+    21,
+    new Customer
+    {
+        Id = 6,
+        Name = "Test Customer",
+        Phone = "0500000000"
+    },
+    new DeliveryAddress("Poltava", "Test Street", "1"));
 
-var address = new DeliveryAddress(
-    "Poltava", "Sobornosti Street", "10", "25");
+repository.Add(testOrder);
 
-var sameAddress = new DeliveryAddress(
-    "Poltava", "Sobornosti Street", "10", "25");
+Console.WriteLine($"After Add: {repository.GetAll().Count}");
 
-var privateHouseAddress = new DeliveryAddress(
-    "Poltava", "European Street", "20");
+bool removed = repository.Remove(testOrder);
 
-Console.WriteLine("\n=== Delivery Addresses ===");
+Console.WriteLine($"Removed: {removed}");
+Console.WriteLine($"After Remove: {repository.GetAll().Count}");
 
-Console.WriteLine($"Address: {address}");
-Console.WriteLine($"Private house: {privateHouseAddress}");
-Console.WriteLine($"Addresses are equal: {address == sameAddress}");
+Console.WriteLine("\n=== LINQ Statistics ===");
 
-var courier = new Courier(
-    1, "Andrii Kovalenko", "0671234567");
+DeliveryStatistics.PrintStatistics(repository.GetAll());
 
-var parcel1 = new Parcel(1, "Books", 2m);
-var parcel2 = new Parcel(2, "Clothes", 5m);
-var parcel3 = new Parcel(3, "Equipment", 15m);
-
-var order = new DeliveryOrder(1, customer, address);
-
-order.AddParcel(parcel1);
-order.AddParcel(parcel2);
-order.AddParcel(parcel3);
-
-Console.WriteLine("\n=== Parcel Categories ===");
-
-foreach (var parcel in order.Parcels)
-{
-    Console.WriteLine(
-        $"{parcel.Description}: {parcel.Weight} kg - " +
-        parcel.GetParcelCategory());
-}
-
-Console.WriteLine($"Total weight: {order.TotalWeight} kg");
-
-Console.WriteLine("\n=== Delivery Methods ===");
-
-IDeliveryMethod method = new StandardDelivery();
-
-Console.WriteLine(
-    $"{method.Name}: {order.CalculateDeliveryCost(method):F2} UAH");
-
-method = new ExpressDelivery();
-
-Console.WriteLine(
-    $"{method.Name}: {order.CalculateDeliveryCost(method):F2} UAH");
-
-order.SetDeliveryMethod(method);
-
-Console.WriteLine("\n=== Delivery Process ===");
-
-Console.WriteLine($"Status: {order.Status}");
-Console.WriteLine(order.GetStatusDescription());
-
-order.AssignCourier(courier);
-
-Console.WriteLine($"Courier: {order.Courier?.Name}");
-Console.WriteLine($"Status: {order.Status}");
-Console.WriteLine(order.GetStatusDescription());
-
-order.StartDelivery();
-
-Console.WriteLine($"Status: {order.Status}");
-Console.WriteLine(order.GetStatusDescription());
-Console.WriteLine($"Category: {order.GetDeliveryCategory()}");
-
-order.CompleteDelivery();
-
-Console.WriteLine($"Status: {order.Status}");
-Console.WriteLine(order.GetStatusDescription());
-Console.WriteLine($"Category: {order.GetDeliveryCategory()}");
-
-Console.WriteLine("\n=== Cancelled Order ===");
-
-var cancelledOrder = new DeliveryOrder(
-    2, secondCustomer, privateHouseAddress);
-
-cancelledOrder.Cancel();
-
-Console.WriteLine($"Status: {cancelledOrder.Status}");
-Console.WriteLine(cancelledOrder.GetStatusDescription());
-
-Console.WriteLine("\n=== Validation ===");
-
-try
-{
-    order.Cancel();
-}
-catch (InvalidOperationException ex)
-{
-    Console.WriteLine(ex.Message);
-}
-
-try
-{
-    cancelledOrder.AssignCourier(courier);
-}
-catch (InvalidOperationException ex)
-{
-    Console.WriteLine(ex.Message);
-}
-
-try
-{
-    var invalidParcel = new Parcel(4, "Invalid", -1m);
-}
-catch (ArgumentException ex)
-{
-    Console.WriteLine(ex.Message);
-}
-
-Console.WriteLine("\nLaboratory Work 03 completed.");
+Console.WriteLine("\nLaboratory Work 04 completed.");
